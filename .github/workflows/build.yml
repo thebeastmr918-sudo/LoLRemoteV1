@@ -1,1 +1,34 @@
+name: IPA derle
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle
+        run: |
+          APP=Payload/LoLKumanda.app
+          mkdir -p $APP
+          xcrun -sdk iphoneos swiftc -target arm64-apple-ios15.0 -parse-as-library App.swift -o $APP/LoLKumanda
+          P=$APP/Info.plist
+          plutil -create xml1 $P
+          plutil -insert CFBundleExecutable -string LoLKumanda $P
+          plutil -insert CFBundleIdentifier -string com.kisisel.lolkumanda $P
+          plutil -insert CFBundleName -string "LoL Kumanda" $P
+          plutil -insert CFBundlePackageType -string APPL $P
+          plutil -insert CFBundleVersion -string 1 $P
+          plutil -insert CFBundleShortVersionString -string 1.0 $P
+          plutil -insert MinimumOSVersion -string 15.0 $P
+          plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' $P
+          plutil -insert UIDeviceFamily -json '[1,2]' $P
+          plutil -insert UILaunchScreen -json '{}' $P
+          plutil -insert NSLocalNetworkUsageDescription -string "PC'ne baglanmak icin" $P
+          plutil -insert NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' $P
+          zip -r LoLKumanda.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoLKumanda
+          path: LoLKumanda.ipa
 
