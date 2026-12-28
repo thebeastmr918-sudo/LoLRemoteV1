@@ -18,33 +18,48 @@ class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.04, green: 0.10, blue: 0.16, alpha: 1)
+        view.backgroundColor = UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1)
         web.isOpaque = false
         web.backgroundColor = .clear
         web.uiDelegate = self
         web.navigationDelegate = self
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
+
+        let btn = UIButton(type: .system)
+        btn.setTitle("IP", for: .normal)
+        btn.setTitleColor(.white, for: .normal)
+        btn.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+        btn.layer.cornerRadius = 8
+        btn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.addTarget(self, action: #selector(askIP), for: .touchUpInside)
+        view.addSubview(btn)
+
         let g = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             web.topAnchor.constraint(equalTo: g.topAnchor), web.bottomAnchor.constraint(equalTo: g.bottomAnchor),
-            web.leadingAnchor.constraint(equalTo: g.leadingAnchor), web.trailingAnchor.constraint(equalTo: g.trailingAnchor)])
+            web.leadingAnchor.constraint(equalTo: g.leadingAnchor), web.trailingAnchor.constraint(equalTo: g.trailingAnchor),
+            btn.topAnchor.constraint(equalTo: g.topAnchor, constant: 8), btn.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -12),
+            btn.widthAnchor.constraint(equalToConstant: 40), btn.heightAnchor.constraint(equalToConstant: 28)
+        ])
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if started { return }
         started = true
-        if let ip = UserDefaults.standard.string(forKey: "ip") { load(ip) } else { askIP() }
+        if let ip = UserDefaults.standard.string(forKey: "ip"), !ip.isEmpty { load(ip) } else { askIP() }
     }
 
-    func load(_ ip: String) {
-        guard let url = URL(string: "http://\(ip):8765") else { return askIP() }
+    func load(_ raw: String) {
+        let target = raw.contains(":") ? raw : "\(raw):9876"
+        guard let url = URL(string: "http://\(target)") else { return askIP() }
         web.load(URLRequest(url: url, timeoutInterval: 8))
     }
 
-    func askIP() {
-        ask("PC'nin IP adresi (ör. 192.168.1.20)", UserDefaults.standard.string(forKey: "ip")) { text in
+    @objc func askIP() {
+        ask("PC'nin IP adresi (ör. 192.168.1.3)", UserDefaults.standard.string(forKey: "ip")) { text in
             let ip = (text ?? "").trimmingCharacters(in: .whitespaces)
             UserDefaults.standard.set(ip, forKey: "ip")
             self.load(ip)
@@ -58,10 +73,8 @@ class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate {
         present(a, animated: true)
     }
 
-    // PC'ye ulaşılamazsa adresi tekrar sor
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { askIP() }
 
-    // Sayfadaki alert() ve prompt() pencereleri
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping () -> Void) {
         let a = UIAlertController(title: nil, message: m, preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "Tamam", style: .default) { _ in done() })
