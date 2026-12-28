@@ -1,24 +1,34 @@
 import UIKit
 import WebKit
+import UserNotifications
 
 @main
-class AppDelegate: UIResponder, UIApplicationDelegate {
+class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var window: UIWindow?
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+
         window = UIWindow(frame: UIScreen.main.bounds)
         window?.rootViewController = Screen()
         window?.makeKeyAndVisible()
         return true
     }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
 }
 
-class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate {
+class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     let web = WKWebView()
     var started = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1)
+        view.backgroundColor = UIColor(red: 0.04, green: 0.06, blue: 0.09, alpha: 1)
+        web.configuration.userContentController.add(self, name: "notify")
         web.isOpaque = false
         web.backgroundColor = .clear
         web.uiDelegate = self
@@ -43,6 +53,17 @@ class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate {
             btn.topAnchor.constraint(equalTo: g.topAnchor, constant: 8), btn.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -12),
             btn.widthAnchor.constraint(equalToConstant: 40), btn.heightAnchor.constraint(equalToConstant: 28)
         ])
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "notify", let dict = message.body as? [String: String] {
+            let content = UNMutableNotificationContent()
+            content.title = dict["title"] ?? "LoL Kumanda"
+            content.body = dict["body"] ?? ""
+            content.sound = .default
+            let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(req)
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -74,14 +95,4 @@ class Screen: UIViewController, WKUIDelegate, WKNavigationDelegate {
     }
 
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { askIP() }
-
-    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping () -> Void) {
-        let a = UIAlertController(title: nil, message: m, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Tamam", style: .default) { _ in done() })
-        present(a, animated: true)
-    }
-
-    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText d: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (String?) -> Void) {
-        ask(p, d, done: done)
-    }
 }
